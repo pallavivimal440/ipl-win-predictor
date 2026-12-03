@@ -1,3 +1,4 @@
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -39,22 +40,44 @@ with tab_live:
             balls_left = 120 - (overs_done * 6 + balls_done)
             st.write(f"**{runs_left} runs needed from {balls_left} balls**")
 
+
 # ---------------- TAB 2: MATCH REPLAY ----------------
 with tab_replay:
     st.write("Pick a past match and see how the win probability changed ball by ball.")
-    df = pd.read_csv("data/model_data.csv")
 
-    info = df.groupby("match_id").first().reset_index()
-    info["label"] = (info["batting_team"] + " vs " + info["bowling_team"]
-                     + " (" + info["city"] + ", match " + info["match_id"].astype(str) + ")")
-    choice = st.selectbox("Match", info["label"])
-    match_id = info.loc[info["label"] == choice, "match_id"].iloc[0]
+    data_path = Path("data/model_data.csv")
 
-    m = df[df["match_id"] == match_id].reset_index(drop=True)
-    probs = replay_match(m)
-    chart = pd.DataFrame({"Balls bowled": 120 - m["balls_left"], "Chasing team win %": probs})
-    st.line_chart(chart, x="Balls bowled", y="Chasing team win %")
+    if data_path.exists():
+        df = pd.read_csv(data_path)
 
-    winner = "chasing team" if m["result"].iloc[0] == 1 else "defending team"
-    st.write(f"Chasing team: **{m['batting_team'].iloc[0]}** | Actual winner: **{winner}**")
-    st.caption("Note: this replay uses matches the model was trained on, so it is for demonstration only.")
+        info = df.groupby("match_id").first().reset_index()
+        info["label"] = (
+            info["batting_team"] + " vs " + info["bowling_team"]
+            + " (" + info["city"] + ", match " 
+            + info["match_id"].astype(str) + ")"
+        )
+
+        choice = st.selectbox("Match", info["label"])
+        match_id = info.loc[
+            info["label"] == choice, "match_id"
+        ].iloc[0]
+
+        m = df[df["match_id"] == match_id].reset_index(drop=True)
+        probs = replay_match(m)
+
+        chart = pd.DataFrame({
+            "Balls bowled": 120 - m["balls_left"],
+            "Chasing team win %": probs
+        })
+
+        st.line_chart(
+            chart,
+            x="Balls bowled",
+            y="Chasing team win %"
+        )
+
+    else:
+        st.warning(
+            "Match Replay dataset is unavailable. "
+            "Live Predictor is still available."
+        )
